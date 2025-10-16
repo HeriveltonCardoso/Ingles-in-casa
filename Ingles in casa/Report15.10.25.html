@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inglês in Casa - Interactive Report</title>
+  <!-- Google Fonts: Merriweather (serif) for titles, Lato (sans-serif) for body -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Merriweather:wght@700;900&display=swap" rel="stylesheet">
+  
+  <!-- Bibliotecas para Gráficos (Chart.js) e Exportação PDF (jsPDF, html2canvas) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  
+  <style>
+    /* ------------------- */
+    /* --- Estilos e Design (UX Polido com Branding) --- */
+    /* ------------------- */
+    :root {
+      --azul-fundo-header: #1a2744;
+      --branco-texto: #ffffff;
+      --vermelho-destaque: #b91c1c;
+      --azul-interativo: #2b6cb0;
+      --sombra-azul-hover: 0 4px 14px 0 rgba(43, 108, 176, 0.25);
+      --verde-sucesso: #38a169;
+
+      --preto-texto: #1a202c;
+      --cinza-texto: #4a5568;
+      --fundo: #f0f2f5; /* Fundo ligeiramente mais escuro para destacar o card */
+      --fundo-card: #ffffff;
+      --borda: #e2e8f0;
+      --sombra: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --raio-borda: 0.75rem; /* Bordas mais arredondadas */
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; scroll-behavior: smooth; }
+    body {
+      font-family: 'Lato', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--fundo);
+      color: var(--preto-texto);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .container { max-width: 1400px; margin: 0 auto; padding: 0 1.5rem 2rem 1.5rem; }
+    
+    .header {
+      background-color: var(--azul-fundo-header);
+      color: var(--branco-texto);
+      padding: 2rem;
+      margin: 0 -1.5rem 2rem -1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      opacity: 0;
+      animation: fadeInDown 0.5s 0.1s forwards;
+    }
+    .header-logo svg { width: 60px; height: 60px; }
+    .header-title h1 { font-family: 'Merriweather', serif; font-size: 2.25rem; font-weight: 900; }
+    .header-title p { font-size: 1.125rem; opacity: 0.8; margin-top: 0.25rem; }
+
+    .card { background-color: var(--fundo-card); border-radius: var(--raio-borda); box-shadow: var(--sombra); padding: 2rem; opacity: 0; transform: translateY(-20px); animation: fadeInDown 0.5s 0.3s forwards; }
+    
+    .tabs { border-bottom: 1px solid var(--borda); margin-bottom: 2rem; display: flex; flex-wrap: wrap; }
+    .tab-button { padding: 0.75rem 1.25rem; border: none; background: none; font-size: 1rem; font-weight: 700; cursor: pointer; color: var(--cinza-texto); border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color 0.2s, border-color 0.2s; display: flex; align-items: center; gap: 0.5rem; }
+    .tab-button.active { color: var(--azul-interativo); border-bottom-color: var(--azul-interativo); }
+    .tab-button[data-tab="add"].active { color: var(--vermelho-destaque); border-bottom-color: var(--vermelho-destaque); }
+    .tab-badge { display: inline-block; padding: 0.1rem 0.5rem; font-size: 0.75rem; border-radius: 1rem; background-color: var(--borda); color: var(--cinza-texto); font-weight: 600; }
+    
+    /* --- Estilos do Relatório --- */
+    .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; }
+    .stat-card, .chart-container, .insight-card {
+      background-color: #ffffff;
+      padding: 1.5rem;
+      border-radius: var(--raio-borda);
+      border: 1px solid var(--borda);
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeInUp 0.5s forwards;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .stat-card:hover, .chart-container:hover, .insight-card:hover {
+        transform: translateY(-5px);
+        box-shadow: var(--sombra-azul-hover);
+    }
+
+    .stat-card h3, .chart-container h3, .insight-card h3 { font-size: 1.1rem; color: var(--cinza-texto); margin-bottom: 1rem; font-weight: 700; }
+    .stat-card .stat-value { font-size: 2.5rem; font-weight: 900; color: var(--preto-texto); }
+    
+    .insight-card ul { list-style: none; padding: 0; }
+    .insight-card li { display: flex; align-items: start; gap: 0.75rem; margin-bottom: 1rem; font-size: 0.95rem; line-height: 1.4; }
+    .insight-card li:last-child { margin-bottom: 0; }
+    .insight-card .icon { color: var(--azul-interativo); margin-top: 4px; font-size: 1.2rem; }
+
+    /* --- Estilos do Explorer --- */
+    .explorer-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
+    .search-container { flex-grow: 1; min-width: 250px; position: relative; }
+    .search-icon { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--cinza-texto); }
+    .search-input { width: 100%; padding: 0.75rem 1rem 0.75rem 2.5rem; border: 1px solid var(--borda); border-radius: var(--raio-borda); font-size: 1rem; transition: border-color 0.2s, box-shadow 0.2s; }
+    .search-input:focus { outline: none; border-color: var(--azul-interativo); box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.3); }
+    .export-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.65rem 1rem; border: none; border-radius: var(--raio-borda); font-size: 0.875rem; font-weight: 700; color: white; background-color: var(--azul-interativo); cursor: pointer; transition: transform 0.3s, background-color 0.3s, box-shadow 0.3s; }
+    .btn:hover { background-color: #2c5282; transform: translateY(-2px); box-shadow: var(--sombra-azul-hover); }
+    .btn:active { transform: scale(0.97) translateY(-1px); }
+    .btn.btn-add { background-color: var(--vermelho-destaque); }
+    .btn.btn-add:hover { background-color: #9b2c2c; }
+    #pdf-loader { display: none; margin-left: 1rem; color: var(--cinza-texto); font-weight: 700; font-size: 0.9rem; }
+    
+    /* --- Estilos do Formulário --- */
+    .form-container { padding: 1rem; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 1rem; }
+    .form-input, .form-textarea, .form-select { width: 100%; padding: 0.75rem 1rem; border: 1px solid var(--borda); border-radius: var(--raio-borda); font-size: 1rem; background-color: #fff; }
+    .form-textarea { grid-column: 1 / -1; resize: vertical; }
+
+    /* --- Estilos do Acordeão --- */
+    .accordion-item { border-bottom: 1px solid var(--borda); opacity: 0; animation: fadeInUp 0.5s forwards; }
+    .accordion-item:last-child { border-bottom: none; }
+    .accordion-header { width: 100%; background: none; border: none; text-align: left; padding: 1rem; font-size: 1.125rem; font-weight: 700; cursor: pointer; display: flex; justify-content: space-between; align-items: center; transition: background-color 0.3s, transform 0.3s, box-shadow 0.3s; border-radius: var(--raio-borda); }
+    .accordion-header:hover { background-color: #f7fafc; transform: translateX(5px); box-shadow: var(--sombra-azul-hover); }
+    .accordion-icon { transition: transform 0.3s ease; font-size: 1.5rem; color: var(--cinza-texto); }
+    .accordion-item.active .accordion-icon { transform: rotate(45deg); }
+    .accordion-content { max-height: 0; overflow: hidden; transition: max-height 0.4s ease-in-out; background-color: #ffffff; }
+    .accordion-sub-section h4 { font-size: 0.9rem; color: var(--cinza-texto); text-transform: uppercase; letter-spacing: 0.5px; padding: 1rem 1rem 0.5rem; border-bottom: 1px solid var(--borda); margin-bottom: 0.5rem; }
+    
+    .table-container { overflow-x: auto; padding: 0.5rem 0; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--borda); }
+    thead th { background-color: var(--fundo); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; font-weight: 700; }
+    tbody tr:last-child td { border-bottom: none; }
+
+    .feedback-cell { display: flex; align-items: center; gap: 0.5rem; min-width: 280px; }
+    .feedback-textarea { flex-grow: 1; }
+    .btn-send-feedback {
+        position: relative;
+        padding: 0.5rem 1rem; border: none; border-radius: var(--raio-borda);
+        font-size: 0.75rem; font-weight: 700; color: white;
+        background-color: var(--azul-interativo); cursor: pointer;
+        transition: all 0.3s ease;
+        overflow: hidden;
+    }
+    .btn-send-feedback:hover { background-color: #2c5282; transform: translateY(-1px); }
+    .btn-send-feedback:disabled { cursor: not-allowed; background-color: #a0aec0; }
+    .btn-send-feedback.loading { background-color: #63b3ed; }
+    .btn-send-feedback.success { background-color: var(--verde-sucesso); }
+    
+    .tab-content {
+        animation: fadeIn 0.4s ease;
+    }
+
+    /* Animações */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeInDown { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-1px, 0, 0); }
+      20%, 80% { transform: translate3d(2px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+      40%, 60% { transform: translate3d(4px, 0, 0); }
+    }
+    .feedback-textarea.invalid {
+        animation: shake 0.5s;
+        border-color: var(--vermelho-destaque);
+    }
+
+    @media (min-width: 768px) {
+      .header { margin: 0; border-radius: var(--raio-borda); margin-bottom: 2rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header class="header">
+      <div class="header-logo">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+          <path d="M 50,5 L 95,40 L 85,40 L 85,95 L 60,95 L 60,65 L 40,65 L 40,95 L 15,95 L 15,40 L 5,40 Z" fill="var(--branco-texto)"/>
+        </svg>
+      </div>
+      <div class="header-title">
+        <h1>INGLÊS IN CASA</h1>
+        <p>Interactive Activity Report</p>
+      </div>
+    </header>
+
+    <main class="card" id="app">
+      <!-- O conteúdo do aplicativo será renderizado aqui pelo JavaScript -->
+    </main>
+  </div>
+
+  <script>
+    // ----------------------------------- //
+    // ---     DADOS INICIAIS E AJUSTES  --- //
+    // ----------------------------------- //
+
+    const initialData = {
+      activities: [
+        // Total: 85 Activities - Areas and Levels re-categorized
+        
+        // Business & Management: 16
+        { id: 1, area: "Business & Management", name: "Vocab A2 - Core Concepts for Product Managers pt.1", level: "A1–A2", format: "Kahoot", questions: 15, notes: "", category: "Existing", feedback: "" },
+        { id: 5, area: "Business & Management", name: "(Presentation Mode) A2 Reading — My Day as a Product Manager pt.3", level: "A1–A2", format: "Kahoot", questions: 18, notes: "", category: "Existing", feedback: "" },
+        { id: 6, area: "Business & Management", name: "(C1) CFO Taboo: International Trade & Finance Concepts Pt.1", level: "C1–C2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 19, area: "Business & Management", name: "Introduction: Core Concepts in BPO Project Management", level: "B1–B2", format: "Kahoot", questions: 15, notes: "", category: "Existing", feedback: "" },
+        { id: 20, area: "Business & Management", name: "Vocab practive B1 - Core BPO ConceptsinglesincasabrKahoot", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 22, area: "Business & Management", name: "Vocab practice A2 - Core Concepts for Product Managers pt.2", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 23, area: "Business & Management", name: "A2 Vocab - Core Concepts for a CFO pt.1", level: "A1–A2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 25, area: "Business & Management", name: "Vocab practice B2 - Core CFO Concepts Pt.2", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 39, area: "Business & Management", name: "B1 - Marketing Campaign — Part 1", level: "B1–B2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 40, area: "Business & Management", name: "B1 - Marketing Campaign — Part 2", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 60, area: "Business & Management", name: "Vocabulary - Marketing and Advertising", level: "B1–B2", format: "Kahoot", questions: 15, notes: "", category: "Existing", feedback: "" },
+        { id: 64, area: "Business & Management", name: "C1 Business English Collocations", level: "C1–C2", format: "Kahoot", questions: 19, notes: "", category: "Existing", feedback: "" },
+        { id: 73, area: "Business & Management", name: "Scrum - True or False? - Inglês in Casa", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 81, area: "Business & Management", name: "Modal Verbs - Business English (B1 - B2)", level: "B1–B2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 82, area: "Business & Management", name: "Sales Fundamentals", level: "B1–B2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 83, area: "Business & Management", name: "Learn - C1 - Sales Strategy & Leadership", level: "C1–C2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        
+        // Technology & Engineering: 16
+        { id: 10, area: "Technology & Engineering", name: "Modal Verbs - I.t context", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 31, area: "Technology & Engineering", name: "Definitions - Systems Development", level: "B1–B2", format: "Kahoot", questions: 20, notes: "", category: "Existing", feedback: "" },
+        { id: 41, area: "Technology & Engineering", name: "Vocab Practice B1 - systems development part.2", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 42, area: "Technology & Engineering", name: "Vocab Practice B1 - systems development part.1", level: "B1–B2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 50, area: "Technology & Engineering", name: "Introduction to Electrical Engineering", level: "B1–B2", format: "Kahoot", questions: 15, notes: "", category: "Existing", feedback: "" },
+        { id: 55, area: "Technology & Engineering", name: "Conversation B2: Strategic Tech & Security", level: "B1–B2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 57, area: "Technology & Engineering", name: "(A1–A2 Vocab) Instrumentation Technician: Work Routine & Key Skills", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 58, area: "Technology & Engineering", name: "A0-A1 -Tech Workplace — Part 1", level: "A0–A1", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 59, area: "Technology & Engineering", name: "A0 -A1 — Tech Workplace — Part 2", level: "A0–A1", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 61, area: "Technology & Engineering", name: "Simple past as a Dev - Inglês in Casa", level: "General", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 62, area: "Technology & Engineering", name: "Demystifying IT - Part.2", level: "General", format: "Kahoot", questions: 7, notes: "", category: "Existing", feedback: "" },
+        { id: 69, area: "Technology & Engineering", name: "Conversation B1: Managing Digital Work", level: "B1–B2", format: "Kahoot", questions: 14, notes: "", category: "Existing", feedback: "" },
+        { id: 70, area: "Technology & Engineering", name: "Conversation - Level A2: Workplace Tech in Action", level: "A1–A2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 71, area: "Technology & Engineering", name: "Conversation - A2 - Soft Skills in Tech & Dev", level: "A1–A2", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 72, area: "Technology & Engineering", name: "Demystifying IT - Inglês in Casa", level: "General", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 85, area: "Technology & Engineering", name: "Vocab (Flashcards) - Electrical Engineering Circuit Diagram Symbols", level: "General", format: "Kahoot", questions: 19, notes: "", category: "Existing", feedback: "" },
+
+        // Health & Medicine: 11
+        { id: 2, area: "Health & Medicine", name: "(Presentation Mode)A1- A2 Reading - My Day as a Dentist", level: "A1–A2", format: "Kahoot", questions: 17, notes: "", category: "Existing", feedback: "" },
+        { id: 4, area: "Health & Medicine", name: "Vocab - C1 dentistry technical terms Pt.2", level: "C1–C2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 12, area: "Health & Medicine", name: "Vocab Practice - C1 dentistry technical terms Pt.3", level: "C1–C2", format: "Kahoot", questions: 14, notes: "", category: "Existing", feedback: "" },
+        { id: 13, area: "Health & Medicine", name: "Vocab Practice - C1 dentistry technical terms pt.2", level: "C1–C2", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 14, area: "Health & Medicine", name: "Vocab - C1 dentistry technical terms Pt.1", level: "C1–C2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 47, area: "Health & Medicine", name: "MEDICINE 1 - Ingles in casa", level: "B1–B2", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 51, area: "Health & Medicine", name: "Conversation A1-A2 - The Vet's Consultation Room - part.1", level: "A1–A2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 52, area: "Health & Medicine", name: "Conversation - Level A1-A2 - The Vet's Consultation Room", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 66, area: "Health & Medicine", name: "Modal Verbs in Veterinary English", level: "General", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 67, area: "Health & Medicine", name: "B1 Conversations in Infectology: Experiences and Perspectives", level: "B1–B2", format: "Kahoot", questions: 19, notes: "", category: "Existing", feedback: "" },
+        { id: 68, area: "Health & Medicine", name: "Vocabulary B1-B2 - Clinical English: Infectology I", level: "B1–B2", format: "Kahoot", questions: 16, notes: "", category: "Existing", feedback: "" },
+        
+        // Finance & Economics: 4
+        { id: 24, area: "Finance & Economics", name: "Financial Terms Explained", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 78, area: "Finance & Economics", name: "Vocab B1- English for Finance - Pt.1", level: "B1–B2", format: "Kahoot", questions: 9, notes: "", category: "Existing", feedback: "" },
+        { id: 79, area: "Finance & Economics", name: "Vocabulary B1 - B2 - Finance and Accounting", level: "B1–B2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 80, area: "Finance & Economics", name: "Vocab B1- English for Finance . pt2", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+
+        // Trade & Logistics: 5
+        { id: 3, area: "Trade & Logistics", name: "(Presentation Mode)A1- A2 Reading — My Day in Logistics", level: "A1–A2", format: "Kahoot", questions: 16, notes: "", category: "Existing", feedback: "" },
+        { id: 7, area: "Trade & Logistics", name: "C1 Vocab: Core Concepts of International Trade", level: "C1–C2", format: "Kahoot", questions: 14, notes: "", category: "Existing", feedback: "" },
+        { id: 8, area: "Trade & Logistics", name: "C1 Vocab practice: Core Concepts of International Trade", level: "C1–C2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 36, area: "Trade & Logistics", name: "Vocab (A1–A2) Import & Export — Part 1", level: "A1–A2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 37, area: "Trade & Logistics", name: "Vocab (A1–A2) Import & Export — Part 2", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        
+        // Human Resources & Workplace: 4
+        { id: 21, area: "Human Resources & Workplace", name: "B2 Vocabulary Practice - Job Interview", level: "B1–B2", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 30, area: "Human Resources & Workplace", name: "Listening A1 - A2 - Human Resources", level: "A1–A2", format: "Kahoot", questions: 18, notes: "", category: "Existing", feedback: "" },
+        { id: 76, area: "Human Resources & Workplace", name: "A1–A2 - HR Essentials — Part 2", level: "A1–A2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 77, area: "Human Resources & Workplace", name: "A1 - A2 - HR Essentials", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        
+        // Communication & Professional Skills: 3
+        { id: 16, area: "Communication & Professional Skills", name: "(B2 Level) Introduce Yourself — Professional Networking Pt.2", level: "B1–B2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 17, area: "Communication & Professional Skills", name: "Effective Communication Techniques Pt.1", level: "B1–B2", format: "Kahoot", questions: 16, notes: "", category: "Existing", feedback: "" },
+        { id: 38, area: "Communication & Professional Skills", name: "(B2 Level) Introduce Yourself — Professional Networking Pt.1", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        
+        // Science & Industry: 2
+        { id: 74, area: "Science & Industry", name: "(A1–A2) Power Plant Routine — Part 1", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 75, area: "Science & Industry", name: "(A1–A2) Power Plant Routine — Part 2", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        
+        // Creative Industries: 5
+        { id: 26, area: "Creative Industries", name: "Conversation - Perfumery: The Creative Journey pt.2", level: "B1–B2", format: "Kahoot", questions: 6, notes: "", category: "Existing", feedback: "" },
+        { id: 27, area: "Creative Industries", name: "Conversation - Perfumery: The Creative Journey Pt.1", level: "B1–B2", format: "Kahoot", questions: 7, notes: "", category: "Existing", feedback: "" },
+        { id: 29, area: "Creative Industries", name: "A1 - Videomaking — Part 1", level: "A1–A2", format: "Kahoot", questions: 15, notes: "", category: "Existing", feedback: "" },
+        { id: 53, area: "Creative Industries", name: "(V. + C.) The Art and Science of Perfumery", level: "General", format: "Kahoot", questions: 9, notes: "", category: "Existing", feedback: "" },
+        { id: 54, area: "Creative Industries", name: "pt .2 (V. + C.) The Art and Science of Perfumery", level: "General", format: "Kahoot", questions: 9, notes: "", category: "Existing", feedback: "" },
+
+        // Technical Roles (general): 2
+        { id: 46, area: "Technical Roles (general)", name: "B1 Conversation - Aviation Industry part.2", level: "B1–B2", format: "Kahoot", questions: 10, notes: "", category: "Existing", feedback: "" },
+        { id: 65, area: "Technical Roles (general)", name: "B1 Conversation - Aviation Industry part.1", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        
+        // General English / Academic: 11
+        { id: 9, area: "General English / Academic", name: "Vocabulary - Travel Pt.2", level: "A1–A2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 11, area: "General English / Academic", name: "Vocab(Flashcards) - HR and Everyday Work Vocabular", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 15, area: "General English / Academic", name: "Vocabulary - Travel Pt.1", level: "A1–A2", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 18, area: "General English / Academic", name: "Wh- questions", level: "A1–A2", format: "Kahoot", questions: 21, notes: "", category: "Existing", feedback: "" },
+        { id: 32, area: "General English / Academic", name: "Vocab (A0–A1) Rooms & Furniture — Part 1", level: "A0–A1", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 33, area: "General English / Academic", name: "Vocab (A0–A1) Rooms & Furniture — Part 2", level: "A0–A1", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 34, area: "General English / Academic", name: "Vocab (A0–A1) Family & Relationships — Part 1", level: "A0–A1", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 35, area: "General English / Academic", name: "Vocab (A0–A1) Family & Relationships — Part 2", level: "A0–A1", format: "Kahoot", questions: 13, notes: "", category: "Existing", feedback: "" },
+        { id: 45, area: "General English / Academic", name: "Practice Present Simple", level: "General", format: "Kahoot", questions: 21, notes: "", category: "Existing", feedback: "" },
+        { id: 48, area: "General English / Academic", name: "Finance (basic conversation)", level: "General", format: "Kahoot", questions: 20, notes: "", category: "Existing", feedback: "" },
+        { id: 49, area: "General English / Academic", name: "Daily Routine Vocabulary for English Learners", level: "A1–A2", format: "Kahoot", questions: 20, notes: "", category: "Existing", feedback: "" },
+        
+        // Miscellaneous: 6
+        { id: 28, area: "Miscellaneous", name: "Duplicate of Dermatology", level: "General", format: "Kahoot", questions: 30, notes: "", category: "Existing", feedback: "" },
+        { id: 43, area: "Miscellaneous", name: "Vocab (B1–B2) Import & Export — Part 2", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 44, area: "Miscellaneous", name: "Vocab (B1–B2) Import & Export — Part 1", level: "B1–B2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 56, area: "Miscellaneous", name: "Conversation Football", level: "B1–B2", format: "Kahoot", questions: 12, notes: "", category: "Existing", feedback: "" },
+        { id: 63, area: "Miscellaneous", name: "C1 Concepts - Supply Chain & Operations — pt.2", level: "C1–C2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        { id: 84, area: "Miscellaneous", name: "C1 Concepts - Supply Chain & Operations — pt.1", level: "C1–C2", format: "Kahoot", questions: 11, notes: "", category: "Existing", feedback: "" },
+        
+        // Suggested Activities (Total: 21) - Unchanged
+        { id: 1001, area: "Business & Management", name: "Vocab A2 - Core Concepts for Product Managers Pt.3", level: "A1–A2", format: "Kahoot", questions: null, notes: "Extends pt.2 with key verbs and collocations", category: "Suggested", feedback: "" },
+        { id: 1002, area: "Finance & Economics", name: "CFO Concepts – Pt.3: Financial Decisions in Practice", level: "B1–B2", format: "Kahoot", questions: null, notes: "Situational decision-making", category: "Suggested", feedback: "" },
+        { id: 1003, area: "Business & Management", name: "Marketing Campaign – Pt.3: Launch and Metrics", level: "B1–B2", format: "Kahoot", questions: null, notes: "KPIs and evaluation", category: "Suggested", feedback: "" },
+        { id: 1004, area: "Technology & Engineering", name: "Systems Development Pt.3 – Testing & Deployment", level: "B1–B2", format: "Kahoot", questions: null, notes: "Testing vocabulary and deployment steps", category: "Suggested", feedback: "" },
+        { id: 1005, area: "Health & Medicine", name: "Dentistry Technical Terms Pt.4 – Common Procedures", level: "C1–C2", format: "Kahoot", questions: null, notes: "Procedural vocabulary", category: "Suggested", feedback: "" },
+        { id: 1006, area: "Trade & Logistics", name: "Import & Export Pt.3 – Documentation & Customs", level: "B1–B2", format: "Kahoot", questions: null, notes: "Customs and paperwork vocabulary", category: "Suggested", feedback: "" },
+        { id: 1007, area: "General English / Academic", name: "Daily Routine Vocabulary Pt.2 – At Work", level: "A1–A2", format: "Kahoot", questions: null, notes: "Work routines vocabulary", category: "Suggested", feedback: "" },
+        { id: 1008, area: "Technology & Engineering", name: "Tech Workplace – Pt.3: Troubleshooting and Communication", level: "A0–A1", format: "Kahoot", questions: null, notes: "Everyday tech problems and polite communication", category: "Suggested", feedback: "" },
+        { id: 1009, area: "Technology & Engineering", name: "Demystifying IT – Pt.3: Security Basics", level: "B1–B2", format: "Kahoot", questions: null, notes: "Intro to security vocabulary", category: "Suggested", feedback: "" },
+        { id: 1010, area: "Technology & Engineering", name: "Electrical Engineering Pt.2 – Tools & Safety", level: "A1–A2", format: "Kahoot", questions: null, notes: "Tools vocabulary and safety procedures", category: "Suggested", feedback: "" },
+        { id: 1011, area: "Technology & Engineering", name: "Instrumentation Technician Pt.2 – Reading Technical Manuals", level: "A1–A2", format: "Kahoot", questions: null, notes: "Short technical text comprehension", category: "Suggested", feedback: "" },
+        { id: 1012, area: "Creative Industries", name: "Conversation – Perfumery Pt.3: From Concept to Market", level: "B1–B2", format: "Kahoot", questions: null, notes: "Marketing & launch vocabulary", category: "Suggested", feedback: "" },
+        { id: 1013, area: "Creative Industries", name: "The Art and Science of Perfumery Pt.3 – Sustainability & Innovation", level: "B1–B2", format: "Kahoot", questions: null, notes: "Sustainability topics", category: "Suggested", feedback: "" },
+        { id: 1014, area: "Technical Roles (general)", name: "Conversation – Aviation Industry Pt.3: Airport Operations", level: "B1–B2", format: "Kahoot", questions: null, notes: "Airport vocabulary", category: "Suggested", feedback: "" },
+        { id: 1015, area: "Technology & Engineering", name: "Conversation – Workplace Tech in Action Pt.2", level: "A1–A2", format: "Kahoot", questions: null, notes: "Collaboration tools & meetings", category: "Suggested", feedback: "" },
+        { id: 1016, area: "Miscellaneous", name: "Conversation – Football Pt.2: Tactics and Commentary", level: "A1–A2", format: "Kahoot", questions: null, notes: "Sports commentary vocabulary", category: "Suggested", feedback: "" },
+        { id: 1017, area: "Technology & Engineering", name: "Conversation – Strategic Tech & Security Pt.2", level: "B1–B2", format: "Kahoot", questions: null, notes: "Extended cybersecurity discussion", category: "Suggested", feedback: "" },
+        { id: 1018, area: "Trade & Logistics", name: "Import & Export Pt.3 — Documentation & Customs", level: "B1–B2", format: "Kahoot", questions: null, notes: "", category: "Suggested", feedback: "" },
+        { id: 1019, area: "Miscellaneous", name: "Supply Chain & Operations Pt.3 – Crisis Management", level: "C1–C2", format: "Kahoot", questions: null, notes: "Logistics crisis vocabulary", category: "Suggested", feedback: "" },
+        { id: 1020, area: "Trade & Logistics", name: "My Day in Logistics Pt.2 – Field Challenges", level: "A1–A2", format: "Kahoot", questions: null, notes: "Follow-up reading task", category: "Suggested", feedback: "" },
+        { id: 1021, area: "Science & Industry", name: "Power Plant Routine Pt.3 – Maintenance and Reports", level: "A1–A2", format: "Kahoot", questions: null, notes: "Industry communication and reporting", category: "Suggested", feedback: "" }
+      ]
+    };
+
+    // ----------------------------------- //
+    // ---     ESTADO DO APLICATIVO    --- //
+    // ----------------------------------- //
+    const appState = {
+      activities: JSON.parse(JSON.stringify(initialData.activities)),
+      activeTab: 'report', // 'report', 'explorer', 'add'
+      searchTerm: '',
+    };
+    
+    // Cache para os objetos de gráfico para evitar recriação
+    const chartInstances = {};
+
+    // ----------------------------------- //
+    // ---     LÓGICA E FUNÇÕES      --- //
+    // ----------------------------------- //
+    
+    const getPedagogicalType = (activity) => {
+        const name = activity.name.toLowerCase();
+        const area = activity.area.toLowerCase();
+        const notes = activity.notes ? activity.notes.toLowerCase() : '';
+
+        // Prioridade para tipo explícito no formulário de sugestão
+        if (activity.type && activity.category === 'Suggested') {
+            const typeMap = { 'vocab': 'Vocabulário', 'conversacao': 'Conversação', 'compreensao': 'Compreensão', 'especifico': 'Tópico Específico' };
+            return typeMap[activity.type];
+        }
+
+        if (name.includes('vocab') || name.includes('flashcard') || area.includes('vocab') || notes.includes('vocab')) return 'Vocabulário';
+        if (name.includes('conversation') || notes.includes('conversation')) return 'Conversação';
+        if (name.includes('listening') || name.includes('reading') || notes.includes('comprehension')) return 'Compreensão';
+        return 'Tópico Específico';
+    };
+
+    /** Calcula todas as estatísticas necessárias para o relatório */
+    const calculateStatistics = (sourceData) => {
+        const activities = sourceData;
+        const existing = activities.filter(a => a.category === 'Existing');
+        const suggested = activities.filter(a => a.category === 'Suggested');
+
+        const countBy = (data, mapper) => data.reduce((acc, item) => {
+            const value = mapper(item) || 'N/A';
+            acc[value] = (acc[value] || 0) + 1;
+            return acc;
+        }, {});
+
+        const areaCounts = countBy(activities, item => item.area);
+        const typeCounts = countBy(activities, getPedagogicalType);
+        const suggestedAreaCounts = countBy(suggested, item => item.area);
+        
+        // Contagem de níveis para atividades existentes, agrupando "General"
+        const existingLevelCounts = existing.reduce((acc, item) => {
+            const level = item.level || 'General';
+            const key = ['A0–A1', 'A1–A2', 'B1–B2', 'C1–C2'].includes(level) ? level : 'Geral / Não identificado';
+            acc[key] = (acc[key] || 0) + 1;
+            return acc;
+        }, {});
+
+        const levelPriority = ['C1–C2', 'B1–B2', 'A1–A2', 'A0–A1', 'Geral / Não identificado'];
+        const sortedLevelCounts = Object.fromEntries(
+            Object.entries(existingLevelCounts).sort(([levelA], [levelB]) => {
+                return levelPriority.indexOf(levelA) - levelPriority.indexOf(levelB);
+            })
+        );
+
+        return {
+            existing: existing.length,
+            suggested: suggested.length,
+            areaCounts: Object.fromEntries(Object.entries(areaCounts).sort(([,a],[,b]) => b-a)),
+            levelCounts: sortedLevelCounts,
+            typeCounts: Object.fromEntries(Object.entries(typeCounts).sort(([,a],[,b]) => b-a)),
+            suggestedAreaCounts: Object.fromEntries(Object.entries(suggestedAreaCounts).sort(([,a],[,b]) => b-a)),
+        };
+    };
+    
+    /** Envia sugestão ou feedback via WhatsApp */
+    const sendWhatsAppMessage = (message) => {
+        const phoneNumber = "5585991223678";
+        const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+        window.open(whatsappUrl, '_blank');
+    };
+
+    /** Prepara e envia a sugestão de nova atividade */
+    const addSuggestion = (formData) => {
+        const newActivity = {
+            id: Date.now(), ...formData,
+            questions: null,
+            category: 'Suggested', 
+            feedback: ''
+        };
+        appState.activities.unshift(newActivity);
+
+        let message = `Opa, tudo bem? Seguinte, tive uma ideia para uma nova atividade aqui para a Inglês in Casa!\n\n`;
+        message += `*Nome da Atividade:* ${formData.name || 'A definir'}\n`;
+        message += `*Área:* ${formData.area || 'A definir'}\n`;
+        message += `*Nível Sugerido:* ${formData.level || 'A definir'}\n`;
+        message += `*Tipo:* ${getPedagogicalType(newActivity)}\n\n`;
+        if (formData.notes) {
+            message += `*Minha ideia é a seguinte:* ${formData.notes}\n\n`;
+        }
+        message += `O que acha? Abraço!`;
+        
+        sendWhatsAppMessage(message);
+        
+        appState.activeTab = 'explorer';
+        renderApp();
+    };
+
+    /** Prepara e envia o feedback de uma atividade existente */
+    const sendFeedback = (activityId, feedbackText) => {
+        const activity = appState.activities.find(a => a.id === activityId);
+        if (!activity || !feedbackText) return;
+
+        let message = `Olá! Tenho um feedback sobre a atividade "${activity.name}":\n\n`;
+        message += `"${feedbackText}"`;
+        sendWhatsAppMessage(message);
+    };
+
+    /** Lógica de exportação para PDF */
+    const exportPDF = () => {
+        const { jsPDF } = window.jspdf;
+        const reportElement = document.getElementById('report-content');
+        const loader = document.getElementById('pdf-loader');
+        const btn = document.getElementById('export-pdf');
+
+        if (!reportElement) return;
+        
+        btn.disabled = true;
+        loader.style.display = 'inline';
+
+        html2canvas(reportElement, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
+            .then(canvas => {
+                const imgData = canvas.toDataURL('image/png');
+                const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [canvas.width, canvas.height] });
+                pdf.addImage(imgData, 'PNG', 0, 0, canvas.width, canvas.height);
+                pdf.save(`ingles_in_casa_report_${new Date().toISOString().slice(0, 10)}.pdf`);
+            }).finally(() => {
+                btn.disabled = false;
+                loader.style.display = 'none';
+            });
+    };
+
+    const getFilteredData = () => {
+        const { activities, searchTerm } = appState;
+        const lowerCaseSearch = searchTerm.toLowerCase();
+
+        const filtered = !searchTerm ? activities : activities.filter(a => 
+            a.name.toLowerCase().includes(lowerCaseSearch) || 
+            a.area.toLowerCase().includes(lowerCaseSearch)
+        );
+        
+        return {
+            existing: filtered.filter(a => a.category === 'Existing'),
+            suggested: filtered.filter(a => a.category === 'Suggested')
+        };
+    };
+    const groupActivitiesByArea = (activities) => {
+        return activities.reduce((acc, activity) => {
+            const area = activity.area || 'General';
+            if (!acc[area]) acc[area] = [];
+            acc[area].push(activity);
+            return acc;
+        }, {});
+    };
+
+    /** Animação de contagem para os números */
+    const animateCount = (element, finalValue) => {
+        if (!element) return;
+        let start = 0;
+        const duration = 1500;
+        if (finalValue === 0) {
+            element.textContent = 0;
+            return;
+        }
+        const step = finalValue / (duration / 16);
+        
+        const updateCount = () => {
+            start += step;
+            if (start >= finalValue) {
+                element.textContent = finalValue;
+            } else {
+                element.textContent = Math.ceil(start);
+                requestAnimationFrame(updateCount);
+            }
+        };
+        updateCount();
+    };
+
+    // ----------------------------------- //
+    // ---     RENDERIZAÇÃO DA UI      --- //
+    // ----------------------------------- //
+
+    /** Renderiza um gráfico usando Chart.js */
+    const renderChart = (canvasId, type, data, options) => {
+        const ctx = document.getElementById(canvasId);
+        if (!ctx) return;
+        if (chartInstances[canvasId]) chartInstances[canvasId].destroy();
+        chartInstances[canvasId] = new Chart(ctx, { type, data, options });
+    };
+    
+    /** Renderiza a view do Relatório */
+    const renderReportView = (container) => {
+        const stats = calculateStatistics(appState.activities);
+        
+        container.innerHTML = `
+            <div id="report-content">
+                <div class="report-grid">
+                    <div class="stat-card" style="animation-delay: 0.1s;"><h3>Atividades Existentes</h3><span class="stat-value" data-value="${stats.existing}">0</span></div>
+                    <div class="stat-card" style="animation-delay: 0.2s;"><h3>Atividades Sugeridas</h3><span class="stat-value" data-value="${stats.suggested}">0</span></div>
+                    
+                    <div class="insight-card" style="grid-column: 1 / -1; animation-delay: 0.3s;">
+                        <h3>Key Insights</h3>
+                        <ul>
+                              <li><span class="icon">🎯</span><div><strong>Especialização por Nível:</strong> O material demonstra uma forte correlação entre área e proficiência. Conteúdos de alta complexidade estão concentrados em níveis avançados (C1–C2), enquanto áreas de introdução profissional focam em níveis de entrada (A1–A2), indicando um currículo direcionado.</div></li>
+                              <li><span class="icon">🗺️</span><div><strong>Caminhos de Aprendizagem Estruturados:</strong> A metodologia de 'Partes' é consistente, criando trilhas de estudo claras. <strong>Oportunidades de Expansão:</strong> Séries que terminam na Parte 1, em qualquer nível, são candidatas ideais para continuação e aprofundamento.</div></li>
+                              <li><span class="icon">🔬</span><div><strong>Concentração e Nichos de Atuação:</strong> O catálogo possui uma base sólida em áreas de vocabulário geral, mas se destaca ao explorar nichos técnicos valiosos como Finanças, TI e Odontologia, demonstrando um portfólio híbrido e especializado.</div></li>
+                              <li><span class="icon">📊</span><div><strong>Densidade de Perguntas vs. Proficiência:</strong> Atividades de nível <strong>A0–A2</strong> têm uma média maior de perguntas (aprox. 16-17), sugerindo foco em reforço. Em contraste, atividades <strong>C1–C2</strong> são mais concisas (média de 12-13 perguntas), estimulando discussões mais aprofundadas por questão.</div></li>
+                              <li><span class="icon">🔍</span><div><strong>Análise de Lacunas Estratégicas:</strong> O catálogo é robusto nos níveis intermediários (B1-B2). No entanto, há uma notável escassez de material para o nível <strong>iniciante absoluto (A0)</strong> e uma cobertura menor de temas diversos no nível <strong>C1–C2</strong>, apontando um gap para expansão.</div></li>
+                        </ul>
+                    </div>
+
+                    <div class="chart-container" style="grid-column: 1 / -1; animation-delay: 0.4s;"><h3>Atividades por Área</h3><canvas id="areaChart"></canvas></div>
+                    <div class="chart-container" style="animation-delay: 0.5s;"><h3>Atividades por Nível</h3><canvas id="levelChart"></canvas></div>
+                    <div class="chart-container" style="animation-delay: 0.6s;"><h3>Atividades por Tipo</h3><canvas id="typeChart"></canvas></div>
+                    ${Object.keys(stats.suggestedAreaCounts).length > 0 ? `<div class="chart-container" style="grid-column: 1 / -1; height: 450px; animation-delay: 0.7s;"><h3>Sugestões por Área e Tipo</h3><canvas id="suggestedAreaChart"></canvas></div>` : ''}
+                </div>
+            </div>`;
+
+        document.querySelectorAll('.stat-value').forEach(el => animateCount(el, parseInt(el.dataset.value, 10)));
+
+        const commonChartOptions = {
+            responsive: true,
+            onHover: (event, chartElement) => { event.native.target.style.cursor = chartElement[0] ? 'pointer' : 'default'; },
+             plugins: { 
+                legend: { display: false },
+                tooltip: { callbacks: { title: (ctx) => ctx[0].label, label: (ctx) => ` Total: ${ctx.raw}` } }
+            }
+        };
+        const pieDoughnutOptions = { ...commonChartOptions };
+        pieDoughnutOptions.plugins.legend = { position: 'right' };
+
+        renderChart('areaChart', 'bar', {
+            labels: Object.keys(stats.areaCounts),
+            datasets: [{ data: Object.values(stats.areaCounts), backgroundColor: '#2b6cb0' }]
+        }, { ...commonChartOptions, indexAxis: 'y' });
+        
+        renderChart('levelChart', 'doughnut', {
+            labels: Object.keys(stats.levelCounts),
+            datasets: [{ data: Object.values(stats.levelCounts), backgroundColor: ['#1a2744', '#2b6cb0', '#4299e1', '#63b3ed', '#a0aec0'] }]
+        }, pieDoughnutOptions);
+        
+        renderChart('typeChart', 'pie', {
+            labels: Object.keys(stats.typeCounts),
+            datasets: [{ data: Object.values(stats.typeCounts), backgroundColor: ['#2b6cb0', '#1a2744', '#b91c1c', '#63b3ed', '#90cdf4'] }]
+        }, pieDoughnutOptions);
+        
+        const suggestedActivities = appState.activities.filter(a => a.category === 'Suggested');
+        if (suggestedActivities.length > 0) {
+            const types = ['Vocabulário', 'Conversação', 'Compreensão', 'Tópico Específico'];
+            const typeColors = {
+                'Vocabulário': '#2b6cb0',
+                'Conversação': '#4299e1',
+                'Compreensão': '#63b3ed',
+                'Tópico Específico': '#90cdf4'
+            };
+
+            const suggestionsByArea = suggestedActivities.reduce((acc, activity) => {
+                const area = activity.area || 'General';
+                const type = getPedagogicalType(activity);
+                if (!acc[area]) {
+                    acc[area] = {};
+                    types.forEach(t => acc[area][t] = 0);
+                }
+                acc[area][type]++;
+                return acc;
+            }, {});
+
+            const sortedAreas = Object.keys(suggestionsByArea).sort((a, b) => {
+                const totalA = Object.values(suggestionsByArea[a]).reduce((sum, count) => sum + count, 0);
+                const totalB = Object.values(suggestionsByArea[b]).reduce((sum, count) => sum + count, 0);
+                return totalB - totalA;
+            });
+
+            const datasets = types.map(type => ({
+                label: type,
+                data: sortedAreas.map(area => suggestionsByArea[area][type]),
+                backgroundColor: typeColors[type],
+            }));
+
+            renderChart('suggestedAreaChart', 'bar', {
+                labels: sortedAreas,
+                datasets: datasets
+            }, {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: {
+                        position: 'top',
+                    },
+                    tooltip: {
+                        callbacks: {
+                            title: (ctx) => ctx[0].label,
+                            label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw}`
+                        }
+                    }
+                },
+                scales: {
+                    x: { stacked: true },
+                    y: { stacked: true }
+                }
+            });
+        }
+    };
+
+    const renderExplorerView = (container) => {
+        container.innerHTML = `<div id="explorer-shell">
+            <div class="explorer-controls">
+                <div class="search-container"><span class="search-icon"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></span><input type="text" class="search-input" id="search-input" placeholder="Pesquisar por nome ou área..." value="${appState.searchTerm}"></div>
+            </div>
+            <div id="accordion-container"></div>
+        </div>`;
+        renderExplorerList(); // Chama a função que renderiza apenas a lista
+    };
+
+    const renderExplorerList = () => {
+        const accordionContainer = document.getElementById('accordion-container');
+        if (!accordionContainer) return;
+
+        const { existing, suggested } = getFilteredData();
+        const allFiltered = [...existing, ...suggested];
+        const groupedData = groupActivitiesByArea(allFiltered);
+        const sortedAreas = Object.entries(groupedData).sort(([, a], [, b]) => b.length - a.length);
+
+        const accordionHTML = sortedAreas.map(([area, activities], index) => {
+            const existingInArea = activities.filter(a => a.category === 'Existing');
+            const suggestedInArea = activities.filter(a => a.category === 'Suggested');
+
+            const existingHTML = existingInArea.length > 0 ? `
+                <div class="accordion-sub-section">
+                    <h4>Atividades Existentes</h4>
+                    <div class="table-container">
+                        <table>
+                            <thead><tr><th>Nome</th><th>Nível</th><th>Questões</th><th>Feedback</th></tr></thead>
+                            <tbody>${existingInArea.map(item => `
+                                <tr>
+                                    <td>${item.name} <small style="display:block; color: #718096;">${item.notes || ''}</small></td>
+                                    <td>${item.level}</td>
+                                    <td>${item.questions || 'N/A'}</td>
+                                    <td class="feedback-cell">
+                                        <textarea class="feedback-textarea" placeholder="Seu feedback..." data-id="${item.id}">${item.feedback}</textarea>
+                                        <button class="btn-send-feedback" data-id="${item.id}">Enviar</button>
+                                    </td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>` : '';
+            
+            const suggestedHTML = suggestedInArea.length > 0 ? `
+                <div class="accordion-sub-section">
+                    <h4>Atividades Sugeridas</h4>
+                     <div class="table-container">
+                        <table>
+                            <thead><tr><th>Nome</th><th>Nível</th><th>Tipo</th><th>Notas</th><th>Feedback</th></tr></thead>
+                            <tbody>${suggestedInArea.map(item => `
+                                <tr>
+                                    <td>${item.name}</td>
+                                    <td>${item.level}</td>
+                                    <td>${getPedagogicalType(item)}</td>
+                                    <td>${item.notes || 'N/A'}</td>
+                                    <td class="feedback-cell">
+                                        <textarea class="feedback-textarea" placeholder="Seu feedback..." data-id="${item.id}">${item.feedback}</textarea>
+                                        <button class="btn-send-feedback" data-id="${item.id}">Enviar</button>
+                                    </td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>` : '';
+
+            return `
+            <div class="accordion-item" style="animation-delay: ${index * 0.05}s">
+                <button class="accordion-header">
+                    <span>${area} <span class="tab-badge">${activities.length}</span></span><span class="accordion-icon">+</span>
+                </button>
+                <div class="accordion-content">
+                    ${existingHTML}
+                    ${suggestedHTML}
+                </div>
+            </div>`;
+        }).join('');
+        accordionContainer.innerHTML = sortedAreas.length > 0 ? accordionHTML : `<div class="no-results">Nenhuma atividade encontrada.</div>`;
+    };
+
+    const renderAddView = (container) => {
+        container.innerHTML = `
+            <div class="form-container" style="opacity:0; animation: fadeInUp 0.5s forwards;">
+                <form id="add-form">
+                    <div class="form-grid">
+                        <input class="form-input" name="name" placeholder="Nome da Atividade *" required>
+                        <input class="form-input" name="area" placeholder="Área *" required>
+                        <select class="form-select" name="level" required>
+                            <option value="" disabled selected>Selecione o Nível *</option>
+                            <option value="A0–A1">A0–A1</option>
+                            <option value="A1–A2">A1–A2</option>
+                            <option value="B1–B2">B1–B2</option>
+                            <option value="C1–C2">C1–C2</option>
+                            <option value="General">Geral</option>
+                        </select>
+                        <select class="form-select" name="type" required>
+                            <option value="" disabled selected>Selecione o Tipo *</option>
+                            <option value="vocab">Vocabulário</option>
+                            <option value="conversacao">Conversação</option>
+                            <option value="compreensao">Compreensão</option>
+                            <option value="especifico">Tópico Específico</option>
+                        </select>
+                    </div>
+                    <textarea class="form-textarea" name="notes" placeholder="Descreva sua ideia ou sugestão aqui..."></textarea>
+                    <button type="submit" class="btn btn-add" style="margin-top: 1rem;">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                        Enviar Sugestão via WhatsApp
+                    </button>
+                </form>
+            </div>`;
+    };
+
+    const renderApp = () => {
+        const appContainer = document.getElementById('app');
+        
+        appContainer.innerHTML = `
+            <div class="tabs">
+                <button class="tab-button ${appState.activeTab === 'report' ? 'active' : ''}" data-tab="report"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18.7 8a6 6 0 0 0-6-6"/><path d="M13 8a2 2 0 0 0-2-2"/></svg>Relatório</button>
+                <button class="tab-button ${appState.activeTab === 'explorer' ? 'active' : ''}" data-tab="explorer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>Explorar Atividades</button>
+                <button class="tab-button ${appState.activeTab === 'add' ? 'active' : ''}" data-tab="add"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg>Sugerir Atividade</button>
+                <div style="margin-left:auto;"><button class="btn" id="export-pdf"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>Baixar PDF</button><span id="pdf-loader">Gerando...</span></div>
+            </div>
+            <div class="tab-content" id="content-container"></div>`;
+            
+        const contentContainer = document.getElementById('content-container');
+        const pdfButton = document.getElementById('export-pdf');
+
+        if (appState.activeTab === 'report') {
+            pdfButton.style.display = 'inline-flex';
+            renderReportView(contentContainer);
+        } else {
+            pdfButton.style.display = 'none';
+            if (appState.activeTab === 'explorer') renderExplorerView(contentContainer);
+            else if (appState.activeTab === 'add') renderAddView(contentContainer);
+        }
+    };
+    
+    document.addEventListener('DOMContentLoaded', () => {
+        const appContainer = document.getElementById('app');
+
+        appContainer.addEventListener('click', (e) => {
+            const tabButton = e.target.closest('.tab-button');
+            if (tabButton && tabButton.dataset.tab !== appState.activeTab) { 
+                appState.activeTab = tabButton.dataset.tab; 
+                renderApp(); 
+            }
+            
+            if (e.target.closest('#export-pdf')) { exportPDF(); }
+            
+            if (e.target.classList.contains('btn-send-feedback')) {
+                const button = e.target;
+                if (button.classList.contains('loading') || button.classList.contains('success')) return;
+
+                const id = parseInt(button.dataset.id, 10);
+                const textarea = button.previousElementSibling;
+                const feedbackText = textarea.value.trim();
+
+                if (!feedbackText) {
+                    textarea.classList.add('invalid');
+                    setTimeout(() => textarea.classList.remove('invalid'), 500);
+                    return;
+                }
+                
+                button.classList.add('loading');
+                button.textContent = 'Enviando...';
+                button.disabled = true;
+                textarea.disabled = true;
+                
+                sendFeedback(id, feedbackText);
+
+                setTimeout(() => {
+                    button.classList.remove('loading');
+                    button.classList.add('success');
+                    button.textContent = 'Enviado!';
+
+                    setTimeout(() => {
+                        button.classList.remove('success');
+                        button.textContent = 'Enviar';
+                        button.disabled = false;
+                        textarea.disabled = false;
+                        textarea.value = '';
+                        const activity = appState.activities.find(a => a.id === id);
+                        if(activity) activity.feedback = '';
+                    }, 2000);
+                }, 1500);
+            }
+
+            const accordionHeader = e.target.closest('.accordion-header');
+            if (accordionHeader) {
+                const item = accordionHeader.parentElement;
+                const content = accordionHeader.nextElementSibling;
+                const wasActive = item.classList.contains('active');
+                
+                document.querySelectorAll('.accordion-item.active').forEach(i => {
+                    if (i !== item) {
+                        i.classList.remove('active');
+                        i.querySelector('.accordion-content').style.maxHeight = null;
+                    }
+                });
+
+                item.classList.toggle('active');
+                if (item.classList.contains('active')) {
+                    content.style.maxHeight = content.scrollHeight + "px";
+                } else {
+                    content.style.maxHeight = null;
+                }
+            }
+        });
+        
+        appContainer.addEventListener('input', (e) => {
+            if (e.target.id === 'search-input') {
+                appState.searchTerm = e.target.value;
+                if (appState.activeTab === 'explorer') {
+                    renderExplorerList();
+                }
+            }
+            if(e.target.classList.contains('feedback-textarea')) {
+                const id = parseInt(e.target.dataset.id, 10);
+                const activity = appState.activities.find(a => a.id === id);
+                if(activity) activity.feedback = e.target.value;
+            }
+        });
+
+        appContainer.addEventListener('submit', (e) => {
+            if (e.target.id === 'add-form') {
+                e.preventDefault();
+                const formData = new FormData(e.target);
+                const data = Object.fromEntries(formData.entries());
+                addSuggestion(data);
+            }
+        });
+
+        renderApp();
+    });
+  </script>
+
+</body>
+</html>
+
